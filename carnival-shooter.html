@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Carnival Shooter — Arya Kamat</title>
+<meta name="description" content="A Unity shooting gallery in C# built with the Object Pool, Builder and Observer patterns and a JSON and binary save system.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="site">
+  <nav>
+    <a href="index.html" style="text-decoration:none; color:inherit;">
+      <div class="brand-block">
+        <span class="name">ARYA KAMAT</span>
+        <span class="brand">Software Engineer</span>
+      </div>
+    </a>
+    <ul>
+      <li><a href="index.html">Home</a></li>
+      <li><a href="auto-bot.html">Auto-Bot</a></li>
+      <li><a href="weather-scene.html">Weather Scene</a></li>
+      <li><a href="carnival-shooter.html" class="active">Carnival Shooter</a></li>
+      <li><a href="additional-projects.html">Additional Projects</a></li>
+      <li><a href="contact.html">Contact</a></li>
+    </ul>
+  </nav>
+</header>
+
+<section class="page-hero">
+  <div class="wrap">
+    <h1>Carnival Shooter</h1>
+    <p class="lede">A small duck shooting gallery in Unity, built to practice design patterns and saving game state
+    in C#.</p>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+
+    <div class="hero-media">
+      <video controls muted playsinline preload="metadata" poster="media/carnival-poster.jpg">
+        <source src="media/carnival-gameplay.mp4" type="video/mp4">
+      </video>
+    </div>
+    <p class="media-caption">Gameplay, including saving and loading. No sound.</p>
+
+    <div class="context-grid">
+      <div class="context-item"><div class="label">Language</div><div class="value">C#</div></div>
+      <div class="context-item"><div class="label">Engine</div><div class="value">Unity</div></div>
+      <div class="context-item"><div class="label">Duration</div><div class="value">Oct 2026 – Nov 2026</div></div>
+      <div class="context-item"><div class="label">My Role</div><div class="value">Solo developer</div></div>
+    </div>
+
+    <div class="btn-row">
+      <a class="btn primary" href="https://github.com/aryak-software-portfolio/carnival-shooter" target="_blank" rel="noopener">Code and Windows build</a>
+    </div>
+
+    <div class="narrative">
+      <h2>Overview</h2>
+      <div class="narrative-block">
+        <p>Ducks cross three shelves, and each type has its own size, speed and point value. The player moves a rifle,
+        shoots, and can save or load at any time. I built it as coursework at UCF. The art is from
+        <a href="https://kenney.nl/assets/shooting-gallery" target="_blank" rel="noopener">Kenney's Shooting Gallery pack</a> (CC0).</p>
+      </div>
+
+      <h2>How it's built</h2>
+      <div class="narrative-block">
+        <div class="contrib-item">
+          <h3>Object Pool: reusing bullets</h3>
+          <p>The game creates 20 bullets at the start and keeps them in a queue. Firing takes one out, and hitting a
+          duck or leaving the screen puts it back. If all 20 are in use, the pool makes one more and keeps it.</p>
+        </div>
+        <div class="contrib-item">
+          <h3>Builder: one prefab, many ducks</h3>
+          <p>Each duck type is a small data asset. A director passes its values to a builder, which assembles the duck
+          from a single prefab. Adding a new type means adding an asset, with no code changes.</p>
+        </div>
+        <div class="contrib-item">
+          <h3>Observer: scoring without direct links</h3>
+          <p>A duck raises an event when it's hit, and the score manager listens for it. The duck knows nothing about
+          the score, so other features could listen to the same event later.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="inline-media">
+      <img src="media/patterns-diagram.png" alt="Diagram of the Object Pool pattern, where bullets leave and return to a queue, and the Builder pattern, where three duck configurations feed one builder.">
+      <p class="media-caption">My diagram of the Object Pool and Builder structure.</p>
+    </div>
+
+    <div class="narrative">
+      <div class="narrative-block">
+        <div class="contrib-item">
+          <h3>Saving and loading</h3>
+          <p>Anything that can be saved implements an <code>ISaveable</code> interface and has its own permanent ID.
+          Positions are saved as JSON and the score as a binary file. Ducks appear during play, so the spawner
+          records each one's type, shelf and position, then rebuilds them on load using the same builder.</p>
+        </div>
+      </div>
+    </div>
+
+    <h2 style="font-size:22px; font-weight:800; margin:0 0 14px;">From the code: BulletPool.cs</h2>
+    <div class="code-block">
+<pre>public class BulletPool : MonoBehaviour
+{
+    [SerializeField] private Bullet bulletPrefab;
+    [SerializeField] private int initialSize = 20;
+
+    private readonly Queue&lt;Bullet&gt; availableBullets = new Queue&lt;Bullet&gt;();
+
+<span class="c1">    // Fills the pool with inactive bullets before the game starts</span>
+    private void Awake()
+    {
+        if (bulletPrefab == null)
+        {
+            Debug.LogError($"{nameof(BulletPool)} on {name} has no bullet prefab assigned.", this);
+            enabled = false;
+            return;
+        }
+
+        for (int i = 0; i &lt; initialSize; i++)
+        {
+            availableBullets.Enqueue(CreateBullet());
+        }
+    }
+
+<span class="c1">    // Takes a bullet out of the pool, making a new one only if every pooled bullet is already in use</span>
+    public Bullet Get()
+    {
+        if (bulletPrefab == null)
+        {
+            return null;
+        }
+
+        return availableBullets.Count &gt; 0 ? availableBullets.Dequeue() : CreateBullet();
+    }
+
+<span class="c1">    // Deactivates a bullet and puts it back in the pool so it can be reused</span>
+    public void Return(Bullet bullet)
+    {
+        if (bullet == null || !bullet.gameObject.activeSelf)
+        {
+            return;
+        }
+
+        bullet.gameObject.SetActive(false);
+        availableBullets.Enqueue(bullet);
+    }
+
+<span class="c1">    // Instantiates one inactive bullet that knows which pool it belongs to</span>
+    private Bullet CreateBullet()
+    {
+        Bullet bullet = Instantiate(bulletPrefab, transform);
+        bullet.SetPool(this);
+        bullet.gameObject.SetActive(false);
+        return bullet;
+    }
+}</pre>
+    </div>
+    <p class="code-caption">The bullet pool class.</p>
+
+    <div class="project-nav-footer">
+      <a href="weather-scene.html">← Live Weather Scene</a>
+      <a href="index.html">All projects →</a>
+    </div>
+
+  </div>
+</section>
+
+</body>
+</html>

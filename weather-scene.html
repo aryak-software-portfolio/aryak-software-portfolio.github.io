@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Live Weather Scene — Arya Kamat</title>
+<meta name="description" content="A Unity scene in C# that uses a weather REST API to match its sky and lighting to five real cities.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="site">
+  <nav>
+    <a href="index.html" style="text-decoration:none; color:inherit;">
+      <div class="brand-block">
+        <span class="name">ARYA KAMAT</span>
+        <span class="brand">Software Engineer</span>
+      </div>
+    </a>
+    <ul>
+      <li><a href="index.html">Home</a></li>
+      <li><a href="auto-bot.html">Auto-Bot</a></li>
+      <li><a href="weather-scene.html" class="active">Weather Scene</a></li>
+      <li><a href="carnival-shooter.html">Carnival Shooter</a></li>
+      <li><a href="additional-projects.html">Additional Projects</a></li>
+      <li><a href="contact.html">Contact</a></li>
+    </ul>
+  </nav>
+</header>
+
+<section class="page-hero">
+  <div class="wrap">
+    <h1>Live Weather Scene</h1>
+    <p class="lede">A Unity scene that looks up the current weather in five cities and changes its sky, sunlight and
+    on-screen info to match.</p>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+
+    <div class="hero-media">
+      <video controls muted playsinline preload="metadata" poster="media/weather-poster.jpg">
+        <source src="media/weather-demo.mp4" type="video/mp4">
+      </video>
+    </div>
+    <p class="media-caption">Switching between Orlando, Reykjavik, Tokyo, Sydney and Dubai. No sound.</p>
+
+    <div class="context-grid">
+      <div class="context-item"><div class="label">Language</div><div class="value">C#</div></div>
+      <div class="context-item"><div class="label">Built with</div><div class="value">Unity, OpenWeatherMap, PlayFab</div></div>
+      <div class="context-item"><div class="label">Date</div><div class="value">Nov 2026</div></div>
+      <div class="context-item"><div class="label">My Role</div><div class="value">Solo developer</div></div>
+    </div>
+
+    <div class="btn-row">
+      <a class="btn primary" href="https://github.com/aryak-software-portfolio/live-weather-scene" target="_blank" rel="noopener">Code on GitHub</a>
+    </div>
+
+    <div class="narrative">
+      <h2>Overview</h2>
+      <div class="narrative-block">
+        <p>Picking a city sends a request to the OpenWeatherMap API. The JSON response sets the skybox, the sun's
+        angle, brightness and color, and a label with the temperature and local time. Three billboards show images
+        downloaded from the web. I built it as coursework at UCF.</p>
+      </div>
+
+      <h2>How it's built</h2>
+      <div class="narrative-block">
+        <div class="contrib-item">
+          <h3>Ignoring late responses</h3>
+          <p>Someone can pick a second city before the first one has loaded. Each request gets a number, and only the
+          newest one is used, so a slow reply can't replace the weather for the current choice.</p>
+        </div>
+        <div class="contrib-item">
+          <h3>One event, several listeners</h3>
+          <p>The weather controller announces new data through one event. The scene, the label and the analytics each
+          listen for it, so none of them has to manage the others.</p>
+        </div>
+        <div class="contrib-item">
+          <h3>Downloading each image once</h3>
+          <p>Finished downloads are stored and reused. If several billboards ask for the same image while it's still
+          loading, they wait for that one download instead of starting their own.</p>
+        </div>
+        <div class="contrib-item">
+          <h3>Analytics that wait for login</h3>
+          <p>PlayFab records which city was viewed and its conditions. If the weather arrives before login finishes,
+          the event is held and sent afterwards.</p>
+        </div>
+      </div>
+    </div>
+
+    <h2 style="font-size:22px; font-weight:800; margin:0 0 14px;">From the code: WebImageManager.cs</h2>
+    <div class="code-block">
+<pre><span class="c1">// If webImage is already stored, sends the stored texture back right away</span>
+<span class="c1">// If it is already downloading, waits for that download instead of starting another - otherwise downloads it once, stores it, and sends it to everyone who asked</span>
+public IEnumerator GetWebImage(string webImage, Action&lt;Texture2D&gt; callback)
+{
+    if (_storedImages.TryGetValue(webImage, out Texture2D storedImage))
+    {
+        callback?.Invoke(storedImage);
+        yield break;
+    }
+
+    if (_waitingCallbacks.TryGetValue(webImage, out List&lt;Action&lt;Texture2D&gt;&gt; waiting))
+    {
+        waiting.Add(callback);
+        yield break;
+    }
+
+    _waitingCallbacks[webImage] = new List&lt;Action&lt;Texture2D&gt;&gt; { callback };
+    yield return DownloadImage(webImage, texture =&gt; OnImageDownloaded(webImage, texture));
+}</pre>
+    </div>
+    <p class="code-caption">How billboards share one download.</p>
+
+    <div class="project-nav-footer">
+      <a href="auto-bot.html">← Job Application Auto-Bot</a>
+      <a href="carnival-shooter.html">Carnival Shooter →</a>
+    </div>
+
+  </div>
+</section>
+
+</body>
+</html>
